@@ -1,0 +1,303 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processing Document - Document Proofreader</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <style>
+        /* Additional styles specific to loading page */
+        .progress-container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .progress-step {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            background-color: var(--bg-primary);
+            border-radius: var(--border-radius);
+            border: 2px solid var(--border-color);
+            transition: all 0.3s;
+        }
+        
+        .progress-step.active {
+            border-color: var(--primary-color);
+            background-color: var(--primary-light);
+        }
+        
+        .progress-step.completed {
+            border-color: var(--success-color);
+            background-color: #d1fae5;
+        }
+        
+        .progress-step.error {
+            border-color: #ef4444;
+            background-color: #fee2e2;
+        }
+        
+        .progress-icon {
+            width: 3rem;
+            height: 3rem;
+            border-radius: 50%;
+            background-color: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all 0.3s;
+        }
+        
+        .progress-step.active .progress-icon {
+            background-color: var(--primary-color);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        
+        .progress-step.completed .progress-icon {
+            background-color: var(--success-color);
+            color: white;
+        }
+        
+        .progress-step.error .progress-icon {
+            background-color: #ef4444;
+            color: white;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .progress-content {
+            flex: 1;
+        }
+        
+        .progress-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+        
+        .progress-description {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+        
+        .loading-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        
+        .loading-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .loading-subtitle {
+            color: var(--text-secondary);
+        }
+        
+        .error-container {
+            display: none;
+            text-align: center;
+            margin-top: 2rem;
+        }
+        
+        .error-message {
+            background-color: #fee2e2;
+            border: 2px solid #ef4444;
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: #dc2626;
+        }
+        
+        .error-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .error-description {
+            font-size: 0.875rem;
+            margin-bottom: 1rem;
+        }
+        
+        .error-details {
+            font-size: 0.75rem;
+            color: #7f1d1d;
+            font-style: italic;
+        }
+        
+        .return-button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: var(--border-radius);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .return-button:hover {
+            background-color: var(--primary-dark, #1d4ed8);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="progress-container">
+            <div class="loading-header">
+                <h1 class="loading-title">Processing Your Document</h1>
+                <p class="loading-subtitle">Please wait while we analyze your document...</p>
+            </div>
+            
+            <div class="progress-steps">
+                <div class="progress-step active" id="step-1">
+                    <div class="progress-icon">📄</div>
+                    <div class="progress-content">
+                        <div class="progress-title">Reading Document</div>
+                        <div class="progress-description">Extracting content from your file</div>
+                    </div>
+                </div>
+                
+                <div class="progress-step" id="step-2">
+                    <div class="progress-icon">🤖</div>
+                    <div class="progress-content">
+                        <div class="progress-title">Connecting AI</div>
+                        <div class="progress-description">Initializing proofreading engine</div>
+                    </div>
+                </div>
+                
+                <div class="progress-step" id="step-3">
+                    <div class="progress-icon">📝</div>
+                    <div class="progress-content">
+                        <div class="progress-title">Analyzing Document</div>
+                        <div class="progress-description">Checking against selected rules</div>
+                    </div>
+                </div>
+                
+                <div class="progress-step" id="step-4">
+                    <div class="progress-icon">✅</div>
+                    <div class="progress-content">
+                        <div class="progress-title">Generating Report</div>
+                        <div class="progress-description">Preparing your results</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="error-container" id="error-container">
+                <div class="error-message">
+                    <div class="error-title">Processing Failed</div>
+                    <div class="error-description">
+                        An error occurred while processing your document.
+                    </div>
+                    <div class="error-details" id="error-details"></div>
+                </div>
+                <button class="return-button" onclick="goBack()">
+                    Return to Previous Page
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const steps = document.querySelectorAll('.progress-step');
+        const errorContainer = document.getElementById('error-container');
+        const errorDetails = document.getElementById('error-details');
+        const loadingHeader = document.querySelector('.loading-header');
+        const progressSteps = document.querySelector('.progress-steps');
+        let currentStep = 0;
+
+        function updateProgress(stage) {
+            // Complete all steps that are lower than the current stage
+            for (let i = 0; i < stage && i < steps.length; i++) {
+                if (!steps[i].classList.contains('completed')) {
+                    steps[i].classList.remove('active');
+                    steps[i].classList.add('completed');
+                    steps[i].querySelector('.progress-icon').textContent = '✓';
+                }
+            }
+            
+            // Mark the current stage as active (if it's not the last step and not already completed)
+            if (stage < steps.length && !steps[stage].classList.contains('completed')) {
+                // Remove active class from any other steps
+                steps.forEach(step => step.classList.remove('active'));
+                steps[stage].classList.add('active');
+            }
+            
+            currentStep = Math.max(currentStep, stage);
+        }
+
+        function showError(errorMessage) {
+            // Hide loading content
+            loadingHeader.style.display = 'none';
+            progressSteps.style.display = 'none';
+            
+            // Mark the current step as error
+            if (currentStep < steps.length) {
+                steps[currentStep].classList.remove('active');
+                steps[currentStep].classList.add('error');
+                steps[currentStep].querySelector('.progress-icon').textContent = '❌';
+            }
+            
+            // Show error container
+            errorDetails.textContent = errorMessage;
+            errorContainer.style.display = 'block';
+        }
+
+        function goBack() {
+            // Go back to the previous page in browser history
+            window.history.back();
+        }
+
+        let processStage = 0;
+        const checkInterval = setInterval(() => {
+            fetch("{% url 'check_status' %}")
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Status response:', data); // Debug logging
+                    if (data.status === 'completed') {
+                        clearInterval(checkInterval);
+                        // Mark all steps as completed
+                        steps.forEach((step, index) => {
+                            step.classList.remove('active');
+                            step.classList.add('completed');
+                            step.querySelector('.progress-icon').textContent = '✓';
+                        });
+                        
+                        // Redirect after a short delay
+                        setTimeout(() => {
+                            window.location.href = data.url;
+                        }, 500);
+                    } else if (data.status === 'error') {
+                        clearInterval(checkInterval);
+                        showError(data.error_message || 'An unknown error occurred');
+                    } else if (data.status === 'processing') {
+                        const stage = data.process_stage;
+                        console.log('Current stage:', stage, 'Previous stage:', processStage); // Debug logging
+                        if (stage > processStage) {
+                            processStage = stage;
+                            updateProgress(stage);
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking status:', error);
+                    clearInterval(checkInterval);
+                    showError('Failed to check processing status. Please try again.');
+                });
+        }, 3000);
+    </script>
+</body>
+</html>

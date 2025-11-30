@@ -1,0 +1,153 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review Documents - Document Proofreader</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">    
+        <div class="navbar-content">
+            <a href="{% url 'file_manager' %}" class="navbar-brand">
+                <div class="navbar-brand-icon">📄</div>
+                <span>Faultless</span>
+            </a>
+            
+            <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12h18M3 6h18M3 18h18"></path>
+                </svg>
+            </button>
+            
+            <div class="navbar-nav" id="navbarNav">
+                <a href="{% url 'file_manager' %}" class="nav-link">
+                    <span>📤</span> Upload
+                </a>
+                <a href="{% url 'get_rule' %}" class="nav-link">
+                    <span>📏</span> Rules
+                </a>
+                <a href="{% url 'view_details' %}" class="nav-link active">
+                    <span>📊</span> Review
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container">
+        <form method="post">
+            {% csrf_token %}
+            
+            <!-- Files Section -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span>📁</span> Select Document
+                    </h2>
+                </div>
+                
+                <div class="grid grid-cols-1" style="gap: 0.75rem;">
+                    {% if document %}
+                        {% for d in document %}
+                        <div class="file-item">
+                            <div class="file-info">
+                                <input type="radio" name="select_file" value="{{ d.file.name }}" id="file_{{ d.id }}">
+                                <label for="file_{{ d.id }}" class="file-details">
+                                    <div class="file-name">{{ d.file.name }}</div>
+                                    <div class="file-date">{{ d.uploaded_at|date:"M d, Y g:i A" }}</div>
+                                </label>
+                            </div>
+                            
+                            <button type="button" onclick="deleteFile('{{ d.id }}');" class="btn btn-outline" style="padding: 0.25rem 0.75rem;">
+                                Delete
+                            </button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="alert alert-info">
+                            <span>ℹ️</span> No files uploaded yet. Upload a document to get started.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Rules Section -->
+            <div class="card">
+                <div class="card-header" style="display: flex; align-items: center; justify-content: space-between;">
+                    <h2 class="card-title">
+                        <span>📝</span> Select Rules to Apply
+                    </h2>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <input type="checkbox" id="selectAll">
+                        <span style="font-weight: 500;">Select All</span>
+                    </label>
+                </div>
+                
+                <div class="grid grid-cols-2" style="gap: 1rem;">
+                    {% for rule in allrules %}
+                    <div class="rule-card">
+                        <input type="checkbox" name="selected_rules" value="{{ rule.id }}" id="rule_{{ rule.id }}" style="margin-top: 0.125rem;">
+                        <label for="rule_{{ rule.id }}" class="rule-info">
+                            <div class="rule-header">
+                                <span class="rule-name">{{ rule.name }}</span>
+                                <span class="badge {% if rule.scale >= 4 %}badge-danger{% elif rule.scale >= 2 %}badge-primary{% else %}badge-success{% endif %}">
+                                    Scale: {{ rule.scale }}
+                                </span>
+                            </div>
+                            <div class="rule-description">
+                                {{ rule.description|truncatewords:15 }}
+                            </div>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- Review Button -->
+            <div style="display: flex; justify-content: center; margin-top: 2rem;">
+                <button type="submit" name="view_details" class="btn btn-success btn-lg">
+                    Start Review
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Delete Form (hidden) -->
+    <form method="post" id="deleteForm" style="display: none;">
+        {% csrf_token %}
+        <input type="hidden" name="delete_id" id="deleteId">
+    </form>
+
+    <script>
+        function toggleMobileMenu() {
+            document.getElementById('navbarNav').classList.toggle('show');
+        }
+        
+        function deleteFile(id) {
+            if (confirm('Are you sure you want to delete this file?')) {
+                document.getElementById('deleteId').value = id;
+                document.getElementById('deleteForm').submit();
+            }
+        }
+        
+        document.getElementById('selectAll').addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('input[name="selected_rules"]');
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = this.checked;
+            });
+        });
+    </script>
+
+    {% if message %}
+    <script>
+        window.onload = function() {
+            alert("{{ message }}");
+        }
+    </script>
+    {% endif %}
+    
+</body>
+</html>

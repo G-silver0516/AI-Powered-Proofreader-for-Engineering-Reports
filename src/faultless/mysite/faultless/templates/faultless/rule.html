@@ -1,0 +1,521 @@
+{% load static %}
+{% load widget_tweaks %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Rules - Document Proofreader</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <style>
+        /* Additional styles for rule page */
+        .rules-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+        
+        @media (max-width: 1024px) {
+            .rules-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Rule cards layout */
+        .rules-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .rule-item {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            padding: 1rem;
+            transition: all 0.2s;
+        }
+        
+        .rule-item:hover {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 1px var(--primary-color);
+        }
+        
+        .rule-item.editing {
+            border-color: var(--warning-color);
+            background-color: rgba(255, 193, 7, 0.1);
+        }
+        
+        .rule-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        
+        .rule-title-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .rule-name {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .rule-description {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+        
+        .rule-description.collapsed {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .expand-btn {
+            background: none;
+            border: none;
+            color: var(--primary-color);
+            font-size: 0.75rem;
+            cursor: pointer;
+            padding: 0.25rem 0;
+            margin-top: 0.25rem;
+            font-weight: 500;
+        }
+        
+        .expand-btn:hover {
+            text-decoration: underline;
+        }
+        
+        .rule-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+        
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        
+        /* Make form card sticky on larger screens */
+        @media (min-width: 1024px) {
+            .card.form-card {
+                position: sticky;
+                top: 5rem;
+            }
+        }
+        
+        /* Form styling for edit mode */
+        .form-mode-indicator {
+            background: linear-gradient(135deg, var(--warning-color), rgba(255, 193, 7, 0.8));
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: var(--border-radius);
+            margin-bottom: 1rem;
+            text-align: center;
+            font-weight: 500;
+        }
+        
+        .btn-cancel {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        
+        .btn-cancel:hover {
+            background-color: var(--border-color);
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+        
+        .form-actions .btn {
+            flex: 1;
+        }
+        
+        /* Selective edit styles */
+        .current-value {
+            font-size: 0.75rem;
+            color: var(--primary-color);
+            font-weight: 500;
+            margin-left: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            background: rgba(var(--primary-color-rgb), 0.1);
+            border-radius: 0.25rem;
+        }
+        
+        .current-description, .current-format {
+            margin-top: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+        }
+        
+        .current-description summary, .current-format summary {
+            padding: 0.5rem;
+            cursor: pointer;
+            background-color: var(--bg-secondary);
+            border-radius: var(--border-radius);
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        
+        .current-description summary:hover, .current-format summary:hover {
+            background-color: var(--border-color);
+        }
+        
+        .current-description p, .current-format pre {
+            padding: 0.75rem;
+            margin: 0;
+            font-size: 0.875rem;
+            line-height: 1.5;
+            background-color: var(--bg-primary);
+        }
+        
+        .current-format pre {
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+        }
+        
+        /* Enhanced form hints for edit mode */
+        .form-hint {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-style: italic;
+            margin-top: 0.25rem;
+        }
+
+        /* Form validation error styles */
+        .is-invalid {
+            border-color: #dc3545 !important;
+            box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+        }
+
+        .invalid-feedback {
+            width: 100%;
+            margin-top: 0.25rem;
+            font-size: 0.875rem;
+            color: #dc3545;
+        }
+
+        .alert {
+            padding: 0.75rem 1.25rem;
+            margin-bottom: 1rem;
+            border: 1px solid transparent;
+            border-radius: 0.25rem;
+        }
+
+        .alert-danger {
+            color: #721c24;
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="navbar-content">
+            <a href="{% url 'file_manager' %}" class="navbar-brand">
+                <div class="navbar-brand-icon">📄</div>
+                <span>Faultless</span>
+            </a>
+            
+            <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12h18M3 6h18M3 18h18"></path>
+                </svg>
+            </button>
+            
+            <div class="navbar-nav" id="navbarNav">
+                <a href="{% url 'file_manager' %}" class="nav-link">
+                    <span>📤</span> Upload
+                </a>
+                <a href="{% url 'get_rule' %}" class="nav-link active">
+                    <span>📏</span> Rules
+                </a>
+                <a href="{% url 'view_details' %}" class="nav-link">
+                    <span>📊</span> Review
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container">
+        <div class="rules-grid">
+            <!-- Add/Edit Rule Form -->
+            <div class="card form-card">
+                {% if is_editing %}
+                <div class="form-mode-indicator">
+                    <span>✏️</span> Editing Rule: {{ editing_rule.name }}
+                </div>
+                {% endif %}
+                
+                <div class="card-header">
+                    <h2 class="card-title">
+                        {% if is_editing %}
+                            <span>✏️</span> Edit Rule
+                        {% else %}
+                            <span>➕</span> Add New Rule
+                        {% endif %}
+                    </h2>
+                </div>
+                
+                {% if is_editing %}
+                <form method="post">
+                    {% csrf_token %}
+                    <!-- Display non-field errors if any -->
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in form.non_field_errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    
+                    <div class="form-group">
+                        <label for="name" class="form-label">
+                            Rule Name
+                            <span class="current-value">Current: {{ editing_rule.name }}</span>
+                        </label>
+                        <input type="text" name="name" class="form-control{% if form.name.errors %} is-invalid{% endif %}" placeholder="Leave empty to keep current value">
+                        {% if form.name.errors %}
+                            <div class="invalid-feedback">
+                                {% for error in form.name.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <p class="form-hint">Only fill if you want to change the name</p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="scale" class="form-label">
+                            Severity Scale
+                            <span class="current-value">Current: {{ editing_rule.scale }}</span>
+                        </label>
+                        <select name="scale" class="form-control{% if form.scale.errors %} is-invalid{% endif %}">
+                            <option value="">Keep current value ({{ editing_rule.scale }})</option>
+                            <option value="1">1 - Low</option>
+                            <option value="2">2</option>
+                            <option value="3">3 - Medium</option>
+                            <option value="4">4</option>
+                            <option value="5">5 - High</option>
+                        </select>
+                        {% if form.scale.errors %}
+                            <div class="invalid-feedback">
+                                {% for error in form.scale.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <p class="form-hint">Select only if you want to change the scale</p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="description" class="form-label">
+                            Description
+                            <span class="current-value">Current length: {{ editing_rule.description|length }} chars</span>
+                        </label>
+                        <textarea name="description" class="form-control{% if form.description.errors %} is-invalid{% endif %}" rows="4" placeholder="Leave empty to keep current description"></textarea>
+                        {% if form.description.errors %}
+                            <div class="invalid-feedback">
+                                {% for error in form.description.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <details class="current-description">
+                            <summary>View current description</summary>
+                            <p>{{ editing_rule.description }}</p>
+                        </details>
+                        <p class="form-hint">Only fill if you want to change the description</p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="output_format" class="form-label">
+                            Output Format
+                            <span class="badge badge-primary" style="margin-left: 0.5rem;">Advanced</span>
+                            {% if editing_rule.output_format %}
+                                <span class="current-value">Has custom format</span>
+                            {% else %}
+                                <span class="current-value">Using default</span>
+                            {% endif %}
+                        </label>
+                        <textarea name="output_format" class="form-control{% if form.output_format.errors %} is-invalid{% endif %}" rows="3" placeholder="Leave empty to keep current format"></textarea>
+                        {% if form.output_format.errors %}
+                            <div class="invalid-feedback">
+                                {% for error in form.output_format.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if editing_rule.output_format %}
+                        <details class="current-format">
+                            <summary>View current output format</summary>
+                            <pre>{{ editing_rule.output_format }}</pre>
+                        </details>
+                        {% endif %}
+                        <p class="form-hint">Only fill if you want to change the output format</p>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">
+                            <span>💾</span> Save Changes
+                        </button>
+                        <a href="{% url 'get_rule' %}" class="btn btn-cancel">
+                            <span>❌</span> Cancel
+                        </a>
+                    </div>
+                </form>
+                {% else %}
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="form-group">
+                        <label for="id_name" class="form-label">Rule Name</label>
+                        {% render_field form.name class="form-control" placeholder="e.g., Grammar Check" %}
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="id_scale" class="form-label">Severity Scale</label>
+                        {% render_field form.scale class="form-control" %}
+                        <p class="form-hint">
+                            1 = Low, 5 = High
+                        </p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="id_description" class="form-label">Description</label>
+                        {% render_field form.description class="form-control" rows="4" placeholder="Describe what this rule checks for..." %}
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="output_format" class="form-label">
+                            Output Format
+                            <span class="badge badge-primary" style="margin-left: 0.5rem;">Advanced</span>
+                        </label>
+                        {% render_field form.output_format class="form-control" rows="3" placeholder="Optional: Specify output format" %}
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">
+                        <span>✓</span> Add Rule
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            
+            <!-- Rules List -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span>📝</span> Existing Rules
+                        <span class="badge badge-primary" style="margin-left: auto;">{{ allrules|length }} rules</span>
+                    </h2>
+                </div>
+                
+                {% if allrules %}
+                <div class="rules-list">
+                    {% for rule in allrules %}
+                    <div class="rule-item {% if is_editing and editing_rule.id == rule.id %}editing{% endif %}">
+                        <div class="rule-header">
+                            <div class="rule-title-group">
+                                <span class="rule-name">{{ rule.name }}</span>
+                                <span class="badge {% if rule.scale >= 4 %}badge-danger{% elif rule.scale >= 2 %}badge-primary{% else %}badge-success{% endif %}">
+                                    Scale: {{ rule.scale }}
+                                </span>
+                                {% if is_editing and editing_rule.id == rule.id %}
+                                <span class="badge" style="background-color: var(--warning-color); color: white;">
+                                    Editing
+                                </span>
+                                {% endif %}
+                            </div>
+                            <div class="rule-actions">
+                                {% if not is_editing or editing_rule.id != rule.id %}
+                                <a href="{% url 'edit_rule' rule.id %}" class="btn btn-secondary" style="padding: 0.25rem 0.75rem;">
+                                    Edit
+                                </a>
+                                {% endif %}
+                                <form method="post" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="delete_rule_id" value="{{ rule.id }}">
+                                    <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem;">
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="rule-description-wrapper">
+                            <p class="rule-description {% if rule.description|length > 150 %}collapsed{% endif %}" id="desc-{{ rule.id }}">
+                                {{ rule.description }}
+                            </p>
+                            {% if rule.description|length > 150 %}
+                            <button class="expand-btn" onclick="toggleDescription('{{ rule.id }}')">
+                                <span id="btn-text-{{ rule.id }}">Show more</span>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-state-icon">📋</div>
+                    <p>No rules defined yet.</p>
+                    <p style="margin-top: 0.5rem;">Add your first rule to start proofreading!</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if not is_editing and form.output_format.errors %}
+    <script>
+        alert("{{ form.output_format.errors.0|escapejs }}");
+    </script>
+    {% endif %}
+
+    <script>
+        function toggleMobileMenu() {
+            document.getElementById('navbarNav').classList.toggle('show');
+        }
+        
+        function toggleDescription(ruleId) {
+            const desc = document.getElementById('desc-' + ruleId);
+            const btnText = document.getElementById('btn-text-' + ruleId);
+            
+            if (desc.classList.contains('collapsed')) {
+                desc.classList.remove('collapsed');
+                btnText.textContent = 'Show less';
+            } else {
+                desc.classList.add('collapsed');
+                btnText.textContent = 'Show more';
+            }
+        }
+        
+        document.querySelectorAll('.btn-danger').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                if (!confirm('Are you sure you want to delete this rule?')) {
+                    e.preventDefault();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
